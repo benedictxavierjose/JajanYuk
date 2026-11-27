@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>E-Kantin Sekolah — Pre-Order</title>
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#ea580c" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- Header -->
+  <header class="topbar">
+    <div class="brand" onclick="showHome()">
+      <span class="brand-badge">EK</span>
+      <div>
+        <h1>E-Kantin</h1>
+        <p>Pesan Cepat Tanpa Antre</p>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <button class="btn-outline-light" onclick="openMyOrders()">
+        Pesanan Saya <span id="myOrderBadge" class="badge-count hidden">0</span>
+      </button>
+      <button id="btnSellerPortal" class="btn-solid-light" onclick="handleSellerButton()">
+        Login Penjual
+      </button>
+    </div>
+  </header>
+
+  <!-- MAIN CONTAINER -->
+  <main class="container">
+    <!-- VIEW 1: HOME (DAFTAR KANTIN / STAN) -->
+    <section id="viewHome" class="view">
+      <div class="hero-banner">
+        <h2>Pilih Stan Kantin</h2>
+        <p>Klik salah satu stan di bawah untuk melihat menu & melakukan pre-order.</p>
+      </div>
+      <div id="stallGrid" class="stall-grid">
+        <div class="loading-box">Memuat daftar stan kantin...</div>
+      </div>
+    </section>
+
+    <!-- VIEW 2: MENU STAN TERTENTU -->
+    <section id="viewStall" class="view hidden">
+      <div class="stall-header">
+        <button class="btn-back" onclick="showHome()">&larr; Semua Kantin</button>
+        <div class="stall-title-box">
+          <h2 id="activeStallName">Nama Kantin</h2>
+          <p id="activeStallDesc">Deskripsi singkat stan</p>
+        </div>
+      </div>
+
+      <div id="menuGrid" class="menu-grid">
+        <!-- Item menu akan dimuat di sini -->
+      </div>
+    </section>
+
+    <!-- VIEW 3: DASHBOARD PENJUAL (KHUSUS LOGIN) -->
+    <section id="viewDashboard" class="view hidden">
+      <div class="dash-header">
+        <div>
+          <span class="role-tag">Portal Penjual</span>
+          <h2 id="dashStallName">Nama Stan</h2>
+          <p id="dashOwnerInfo" class="muted">Login sebagai: -</p>
+        </div>
+        <button class="btn-danger" onclick="logoutSeller()">Log Out</button>
+      </div>
+
+      <div class="dash-tabs">
+        <button class="tab-btn active" onclick="switchDashTab('orders', this)">
+          Pesanan Masuk <span id="incomingCount" class="badge-pill">0</span>
+        </button>
+        <button class="tab-btn" onclick="switchDashTab('menus', this)">
+          Kelola Menu
+        </button>
+      </div>
+
+      <!-- TAB PESANAN MASUK -->
+      <div id="dashOrdersTab" class="dash-panel">
+        <div id="sellerOrdersList" class="orders-list">
+          <div class="loading-box">Memuat pesanan masuk...</div>
+        </div>
+      </div>
+
+      <!-- TAB KELOLA MENU -->
+      <div id="dashMenusTab" class="dash-panel hidden">
+        <form id="addMenuForm" class="card-form" onsubmit="submitNewMenu(event)">
+          <h3>+ Tambah Menu Baru</h3>
+          <div class="form-grid">
+            <div class="form-group">
+              <label>Nama Makanan / Minuman</label>
+              <input type="text" id="menuName" placeholder="Contoh: Nasi Goreng Spesial" required />
+            </div>
+            <div class="form-group">
+              <label>Harga (Rp)</label>
+              <input type="number" id="menuPrice" placeholder="12000" min="500" step="500" required />
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Deskripsi Singkat (Opsional)</label>
+            <input type="text" id="menuDesc" placeholder="Contoh: Pakai telur mata sapi + kerupuk" />
+          </div>
+          <div class="form-group">
+            <label>Foto Makanan (Wajib, otomatis dikompres)</label>
+            <input type="file" id="menuImageInput" accept="image/*" required onchange="previewMenuImage(event)" />
+            <img id="imagePreview" class="img-preview hidden" alt="Preview Menu" />
+          </div>
+          <button type="submit" id="btnSaveMenu" class="btn-primary full-width">Simpan ke Daftar Menu</button>
+        </form>
+
+        <h3 class="section-subtitle">Daftar Menu di Stan Anda</h3>
+        <div id="sellerMenuList" class="seller-menu-list"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- FLOATING CART BAR (MUNCUL SAAT SISWA PILIH ITEM) -->
+  <div id="floatingCart" class="floating-cart hidden" onclick="openCartModal()">
+    <div>
+      <strong id="cartTotalQty">0 Item</strong>
+      <span id="cartStallLabel">dari Kantin</span>
+    </div>
+    <div class="cart-cta">
+      <span id="cartTotalPrice">Rp 0</span> &rarr; Checkout
+    </div>
+  </div>
+
+  <!-- MODAL CHECKOUT KERANJANG -->
+  <div id="cartModal" class="modal hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>Konfirmasi Pre-Order</h3>
+        <button class="btn-close" onclick="closeModal('cartModal')">&times;</button>
+      </div>
+      <div id="cartItemsList" class="cart-items-list"></div>
+      <div class="cart-summary">
+        <span>Total Bayar (Tunai/QRIS di Kantin):</span>
+        <strong id="modalCartTotal">Rp 0</strong>
+      </div>
+      <form onsubmit="submitOrder(event)" class="checkout-form">
+        <div class="form-group">
+          <label>Nama Lengkap Siswa</label>
+          <input type="text" id="studentName" placeholder="Contoh: Benedict Xavier" required />
+        </div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Kelas</label>
+            <input type="text" id="studentClass" placeholder="Contoh: X-A" required />
+          </div>
+          <div class="form-group">
+            <label>Waktu Ambil</label>
+            <select id="pickupTime" required>
+              <option value="Istirahat 1">Istirahat 1</option>
+              <option value="Istirahat 2">Istirahat 2</option>
+              <option value="Pulang Sekolah">Pulang Sekolah</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Catatan Tambahan (Opsional)</label>
+          <input type="text" id="orderNote" placeholder="Contoh: Jangan pedas, sambal dipisah" />
+        </div>
+        <button type="submit" id="btnSubmitOrder" class="btn-primary full-width">Kirim Pre-Order Sekarang</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL PESANAN SAYA (SISWA) -->
+  <div id="myOrdersModal" class="modal hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>Status Pre-Order Saya</h3>
+        <button class="btn-close" onclick="closeModal('myOrdersModal')">&times;</button>
+      </div>
+      <p class="muted small-text">Tunjukkan Kode Pesanan ke ibu kantin saat mengambil makanan.</p>
+      <div id="myOrdersList" class="my-orders-list"></div>
+    </div>
+  </div>
+
+  <!-- MODAL LOGIN PENJUAL -->
+  <div id="loginModal" class="modal hidden">
+    <div class="modal-card small-modal">
+      <div class="modal-header">
+        <h3>Login Ibu Kantin</h3>
+        <button class="btn-close" onclick="closeModal('loginModal')">&times;</button>
+      </div>
+      <form onsubmit="loginSeller(event)">
+        <div class="form-group">
+          <label>Username Stan</label>
+          <input type="text" id="loginUsername" placeholder="Masukkan username dari admin" required autocomplete="username" />
+        </div>
+        <div class="form-group">
+          <label>Password</label>
+          <input type="password" id="loginPassword" placeholder="Masukkan password" required autocomplete="current-password" />
+        </div>
+        <p id="loginError" class="error-text hidden"></p>
+        <button type="submit" id="btnLoginSubmit" class="btn-primary full-width">Masuk ke Dashboard</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Firebase Compat SDKs (Mudah dipasang di GitHub Pages) -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
